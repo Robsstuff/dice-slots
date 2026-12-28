@@ -55,7 +55,8 @@ function chaos(rng) {
       onEvent: async e => {
         if (e.type !== 'turn') return;
         assert(++turns < 500, 'game does not end');
-        const cards = [...game.deck, ...game.supply, ...game.players.flatMap(p => p.friends)];
+        game.supply.slice(0, 3).forEach(id => assert(!id || FRIENDS.find(f => f.id === id).cost <= 2, 'dear card in top row'));
+        const cards = [...game.deck, ...game.offered(), ...game.players.flatMap(p => p.friends)];
         assert.strictEqual(cards.length, FRIENDS.length, 'card count');
         assert.strictEqual(new Set(cards).size, FRIENDS.length, 'duplicate card');
       }

@@ -4,6 +4,9 @@
   const { ATTRS, ICON, BUILDINGS, SKIPS, FRIENDS } = DATA;
   const byId = Object.fromEntries(FRIENDS.map(x => [x.id, x]));
 
+  // Supply positions 0-2 (the top row) only hold friends this cheap.
+  const TOP_ROW = 3, CHEAP = 2;
+
   class Game {
     constructor({ names, agents, rng = Math.random, onEvent = async () => {} }) {
       this.rng = rng;
@@ -16,7 +19,8 @@
       this.board = BUILDINGS.map(() => Array(6).fill(null));
       this.skips = [null, null, null];
       this.deck = this.shuffle(FRIENDS.map(x => x.id));
-      this.supply = this.deck.splice(0, 6);
+      this.supply = Array(6).fill(null);
+      this.supply.forEach((_, i) => this.refill(i));
       this.current = 0;
       this.round = 1;
       this.turn = null;
@@ -31,6 +35,20 @@
       }
       return a;
     }
+    /* Put a new card in supply position `at` (null when none qualifies). */
+    refill(at) {
+      const top = at < TOP_ROW;
+      const next = this.deck.findIndex(id => !top || byId[id].cost <= CHEAP);
+      this.supply[at] = next < 0 ? null : this.deck.splice(next, 1)[0];
+      if (this.supply[at] || !top) return;
+      // No cheap card left in the deck: move one up from the bottom row.
+      const low = this.supply.findIndex((id, i) => i >= TOP_ROW && id && byId[id].cost <= CHEAP);
+      if (low < 0) return;
+      this.supply[at] = this.supply[low];
+      this.refill(low);
+    }
+    offered() { return this.supply.filter(Boolean); }
+
     d6() { return 1 + Math.floor(this.rng() * 6); }
     has(p, id) { return p.friends.includes(id); }
     ask(p, req) { return this.agents[p.i].ask(this, { ...req, player: p.i }); }
@@ -179,9 +197,9 @@
         await this.onEvent({ type: 'place', msg: `${p.name} skips class 🛹 (${SKIPS[move.k].text})`, move });
         if (move.k === 0) await this.addPop(p, 1, 'Skip Class');
         if (move.k === 1) await this.gain(p, 'any', 2, 'Skip Class');
-        if (move.k === 2 && this.supply.length) {
-          const id = await this.ask(p, { type: 'freeFriend', options: [...this.supply] });
-          await this.takeFriend(p, this.supply.includes(id) ? id : this.supply[0]);
+        if (move.k === 2 && this.offered().length) {
+          const id = await this.ask(p, { type: 'freeFriend', options: this.offered() });
+          await this.takeFriend(p, this.offered().includes(id) ? id : this.offered()[0]);
         }
       }
 
@@ -208,7 +226,7 @@
     }
 
     async commonRoom(p) {
-      const c = await this.ask(p, { type: 'common', friends: [...p.friends], supply: [...this.supply] });
+      const c = await this.ask(p, { type: 'common', friends: [...p.friends], supply: this.offered() });
       if (!c) return;
       if (c.type === 'discard' && this.has(p, c.id)) {
         p.friends = p.friends.filter(x => x !== c.id);
@@ -216,13 +234,13 @@
         await this.say(`${p.name} ditches ${byId[c.id].name} 💔`);
         await this.addPop(p, 2, 'Common Room');
       } else if (c.type === 'replace') {
-        const ids = [...new Set(c.ids)].filter(id => this.supply.includes(id)).slice(0, 2);
-        const fresh = this.deck.splice(0, ids.length);
-        ids.forEach((id, i) => {
-          const at = this.supply.indexOf(id);
-          if (fresh[i]) { this.supply[at] = fresh[i]; this.deck.push(id); }
-        });
-        if (fresh.length) await this.say(`${p.name} refreshes ${fresh.length} friend(s) in the supply 🔄`);
+        const ids = [...new Set(c.ids)].filter(id => this.offered().includes(id)).slice(0, 2);
+        const slots = ids.map(id => this.supply.indexOf(id));
+        // Draw the new cards before the old ones go to the bottom of the deck.
+        slots.forEach(at => this.refill(at));
+        this.deck.push(...ids);
+        slots.forEach(at => { if (!this.supply[at]) this.refill(at); });
+        if (ids.length) await this.say(`${p.name} refreshes ${ids.length} friend(s) in the supply 🔄`);
       }
     }
 
@@ -238,7 +256,7 @@
       await this.say(`${p.name} swaps ${ICON[from]} for ${ICON[to]} 🥺`);
     }
 
-    affordable(p) { return this.supply.filter(id => p.attrs[byId[id].attr] >= byId[id].cost); }
+    affordable(p) { return this.offered().filter(id => p.attrs[byId[id].attr] >= byId[id].cost); }
 
     async buyPhase(p) {
       for (;;) {
@@ -258,8 +276,7 @@
     async takeFriend(p, id) {
       const at = this.supply.indexOf(id);
       if (at < 0) return;
-      if (this.deck.length) this.supply[at] = this.deck.shift();
-      else this.supply.splice(at, 1);
+      this.refill(at);
       p.friends.push(id);
       const card = byId[id];
       await this.say(`${p.name} befriends ${card.icon} ${card.name}!`, 'big');

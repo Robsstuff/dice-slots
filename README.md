@@ -7,7 +7,7 @@ An 80s dice allocation game for one player against 2, 3 or 4 computer rivals. Bu
 ## 🕹️ How to play
 
 1. 🎲 Roll one die and place it in a matching numbered slot in any of the six buildings. Collect the reward.
-2. 🤝 Then befriend one card from the supply of six, paying its attribute. Friends give bonuses all game.
+2. 🤝 Then befriend one card from the supply of six, paying its attribute (some are free). Friends give bonuses all game. The top row of the supply always offers friends costing 2 or less.
 3. 🎁 Placing the last die in a building earns its completion bonus.
 4. 🛹 No free slot for your number? Take a Skip Class spot. When all three are taken, the game ends.
 
@@ -32,6 +32,8 @@ Choices made where the design notes were open:
 - Track Star rolls three dice once; Team Captain adds one more.
 - The Rizz God's "bonus square" is any double-reward slot.
 - The Gossip and Mean Girl take effect when gained. Social Butterfly scores at game end.
+- Friend costs are one lower than in the design notes.
+- If no cheap friend is left for the top row, one moves up from the bottom row; otherwise the space stays empty.
 - Common Room: ditch one friend for 2 ⭐, or swap out up to two supply cards, or neither.
 - The free-friend Skip Class spot picks from the supply.
 - The Quarterback and Exchange Student have no ability yet, so they are not in the deck.

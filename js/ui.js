@@ -51,8 +51,9 @@
     return b;
   }
   const slotLabel = s => s.common ? '💔' : ICON[s.attr] + (s.n > 1 ? `<sup>${s.n}</sup>` : '');
+  const price = c => (c.cost ? c.cost : 'FREE ') + ICON[c.attr];
   const cardButton = (id, onclick, cls = '') => button(
-    `${byId[id].icon} <b>${byId[id].name}</b> · ${byId[id].cost}${ICON[byId[id].attr]}<small>${byId[id].text}</small>`, onclick, cls);
+    `${byId[id].icon} <b>${byId[id].name}</b> · ${price(byId[id])}<small>${byId[id].text}</small>`, onclick, cls);
 
   /* ---------- modal ---------- */
   function openSheet(title, ...nodes) {
@@ -93,6 +94,7 @@
     renderBoard();
     renderSkips();
     renderSupply();
+    renderMine();
     renderConsole();
   }
 
@@ -171,16 +173,24 @@
   function renderSupply() {
     const req = pending && pending.req.type === 'buy' ? pending.req : null;
     $('supply').replaceChildren(...game.supply.map(id => {
+      if (!id) return el('div', 'card empty', '🚫 none left');
       const c = byId[id];
       const can = req && req.options.includes(id);
       return button(
-        `<span>${c.icon} ${c.name.replace(/^The /, '')}</span><span class="cost">${c.cost}${ICON[c.attr]}</span>`,
+        `<span class="name">${c.icon} ${c.name.replace(/^The /, '')}</span><span class="cost">${price(c)}</span><span class="ability">${c.text}</span>`,
         () => {
-          const buy = can ? [button(`🤝 Befriend for ${c.cost} ${ICON[c.attr]}`, () => answer(id), 'go')] : [];
-          openSheet(`${c.icon} ${c.name.toUpperCase()}`, el('p', '', `Costs ${c.cost} ${ICON[c.attr]}`), el('p', '', c.text), list(...buy, closeButton()));
+          const buy = can ? [button(`🤝 Befriend (${price(c)})`, () => answer(id), 'go')] : [];
+          openSheet(`${c.icon} ${c.name.toUpperCase()}`, el('p', '', `Cost: ${price(c)}`), el('p', '', c.text), list(...buy, closeButton()));
         },
         'card' + (can ? ' can' : ''));
     }));
+  }
+
+  function renderMine() {
+    const p = game.players[0];
+    const rows = p.friends.map(id => `<li>${byId[id].icon} <b>${byId[id].name}</b>: ${byId[id].text}${p.used[id] ? ' <i>(used)</i>' : ''}</li>`);
+    $('mine').innerHTML = `<h3>🙂 YOUR FRIENDS (${rows.length})</h3>` +
+      (rows.length ? `<ul>${rows.join('')}</ul>` : '<p>No friends yet 🥲</p>');
   }
 
   function drawDie() {
@@ -325,7 +335,7 @@
     info('❓ HOW TO PLAY',
       el('ul', '', [
         '🎲 Roll one die. Place it in a matching numbered slot in any building and collect the reward.',
-        '🤝 Then you may befriend one card from the supply, paying its attribute. Friends help you all game.',
+        '🤝 Then you may befriend one card from the supply, paying its attribute. Friends help you all game. The top row always offers friends costing 2 or less.',
         '🎁 Fill the last slot of a building for its bonus.',
         '🛹 No free slot for your number? Skip class. When all 3 skip spots are taken, the game ends.',
         '📝 At the end, pay 3🧠 to pass exams: +10⭐.',

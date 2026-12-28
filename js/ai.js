@@ -50,7 +50,7 @@
     const c = byId[id];
     let s = CARD_VALUE[id] || 3.5;
     s -= c.cost * 0.7;
-    if (c.attr === 'brain' && p.attrs.brain - c.cost < 3) s -= 4;
+    if (c.attr === 'brain' && c.cost && p.attrs.brain - c.cost < 3) s -= 4;
     return s;
   }
 

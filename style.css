@@ -48,15 +48,15 @@ button.icon { padding: 2px 7px; margin-left: 3px; border-width: 1px; }
 .player.now { box-shadow: 0 0 12px var(--c), inset 0 0 8px var(--c); }
 .player b { display: block; font-weight: normal; white-space: nowrap; overflow: hidden; }
 .player .pop { color: var(--yellow); font-size: 20px; }
-.player .stats { display: grid; grid-template-columns: 1fr 1fr; font-size: 15px; }
-.player .pals { height: 18px; font-size: 13px; white-space: nowrap; overflow: hidden; }
+.player .stats { display: grid; grid-template-columns: 1fr 1fr; font-size: 14px; line-height: 1; }
+.player .pals { height: 15px; font-size: 12px; white-space: nowrap; overflow: hidden; }
 
 #board { display: grid; grid-template-columns: 70px repeat(6, 1fr); gap: 3px; }
 .colhead { text-align: center; font-size: 22px; line-height: 20px; color: var(--yellow); }
 .rowhead { font-size: 13px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; line-height: 1; white-space: nowrap; }
 .rowhead small { color: var(--dim); font-size: 12px; }
 .cell {
-  height: clamp(34px, 5.7dvh, 54px); border: 1px solid #5b3a99; border-radius: 6px; background: var(--panel);
+  height: clamp(30px, 4.6dvh, 54px); border: 1px solid #5b3a99; border-radius: 6px; background: var(--panel);
   display: flex; align-items: center; justify-content: center; font-size: 17px; padding: 0; box-shadow: none; white-space: nowrap;
 }
 .cell sup { font-size: 13px; color: var(--yellow); }
@@ -66,11 +66,11 @@ button.icon { padding: 2px 7px; margin-left: 3px; border-width: 1px; }
 @keyframes glow { from { box-shadow: 0 0 2px var(--green); } to { box-shadow: 0 0 12px var(--green); } }
 
 #skips { display: grid; grid-template-columns: 70px repeat(3, 1fr); gap: 3px; margin-top: 4px; align-items: center; }
-#skips .cell { height: 32px; font-size: 16px; border-color: var(--pink); }
+#skips .cell { height: 28px; font-size: 16px; border-color: var(--pink); }
 #skips .cell.open { border-color: var(--green); }
 #skips .cell.filled { background: var(--c); }
 
-#console { display: flex; gap: 8px; align-items: center; margin: 6px 0; min-height: 74px; }
+#console { display: flex; gap: 8px; align-items: center; margin: 3px 0; min-height: 60px; }
 #die {
   flex: 0 0 54px; height: 54px; border-radius: 10px; background: #fff; display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 6px; box-shadow: 0 0 14px var(--pink);
@@ -84,11 +84,19 @@ button.icon { padding: 2px 7px; margin-left: 3px; border-width: 1px; }
 #actions button { padding: 4px 10px; }
 #actions button.go { border-color: var(--green); box-shadow: 0 0 10px var(--green); font-size: 22px; }
 
-#supply { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding-bottom: 6px; }
-.card { padding: 3px 2px; font-size: 14px; line-height: 1; min-width: 0; border-color: var(--pink); box-shadow: none; }
-.card span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#supply { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.card { display: flex; flex-direction: column; align-items: center; padding: 3px 2px; font-size: 14px; line-height: .95; min-width: 0; border: 2px solid var(--pink); border-radius: 8px; box-shadow: none; }
+.card span { display: block; max-width: 100%; }
+.card .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .cost { color: var(--yellow); }
+.card .ability { color: var(--dim); font-size: 13px; margin-top: 2px; }
 .card.can { border-color: var(--green); animation: glow 1s infinite alternate; }
+.card.empty { justify-content: center; color: var(--dim); border-style: dashed; }
+
+#mine { flex: 1 1 0; min-height: 64px; overflow-y: auto; margin: 4px 0; border: 2px solid var(--cyan); border-radius: 8px; background: var(--panel); padding: 3px 6px; font-size: 15px; line-height: 1; }
+#mine h3 { font-weight: normal; font-size: 15px; color: var(--cyan); }
+#mine ul { list-style: none; }
+#mine li { margin-top: 3px; }
 
 /* modal */
 #modal { position: fixed; inset: 0; background: rgba(10,2,24,.8); display: flex; align-items: flex-end; justify-content: center; z-index: 5; }
@@ -109,3 +117,23 @@ button.icon { padding: 2px 7px; margin-left: 3px; border-width: 1px; }
 #sheet .score div { display: flex; justify-content: space-between; font-size: 18px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .cell.open, .card.can { box-shadow: 0 0 10px var(--green); } }
+
+#game { display: flex; flex-direction: column; min-height: 100dvh; }
+#game > * { flex-shrink: 0; }
+#game > #mine { flex-shrink: 1; }
+
+/* compact fit: keep "your friends" on screen */
+.card { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: flex-start; column-gap: 4px; }
+.card .ability { flex-basis: 100%; font-size: 12.5px; line-height: .9; margin-top: 1px; }
+.card.empty { align-content: center; }
+.player { font-size: 14px; line-height: 1; }
+.player .pop { font-size: 15px; }
+#console { min-height: 56px; margin: 2px 0; }
+#die { flex-basis: 48px; height: 48px; padding: 5px; }
+#die i { width: 9px; height: 9px; }
+#message { min-height: 18px; line-height: 1; }
+#actions { margin-top: 2px; }
+#actions button, #actions button.go { padding: 2px 8px; font-size: 18px; }
+header { margin-bottom: 3px; }
+#players { margin-bottom: 3px; }
+#mine { min-height: 56px; margin: 3px 0; }
