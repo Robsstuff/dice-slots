@@ -7,12 +7,14 @@
 
   // Which buildings each friend rewards.
   const LOVES = {
-    library: ['nerd'], common: ['pet', 'horse'], gym: ['mathlete', 'cheer'],
-    bathroom: ['drama', 'vape'], courtyard: ['gleek']
+    class: ['passer'], library: ['nerd'], common: ['pet', 'horse'], gym: ['mathlete', 'cheer'],
+    bathroom: ['drama', 'vape', 'swim'], courtyard: ['gleek']
   };
   const CARD_VALUE = {
     captain: 10, baddie: 7, loud: 8, butterfly: 5, spock: 6, sigma: 8, president: 6, nepo: 4,
-    bully: 4, mean: 3, gossip: 2, influencer: 4, knowitall: 4, geek: 4, track: 5, horse: 4
+    bully: 4, mean: 3, gossip: 2, influencer: 4, knowitall: 4, geek: 4, track: 5, horse: 4,
+    wrestler: 6, swim: 3.5, daredevil: 3.5, yearbook: 3, disco: 3, boombox: 3, rocker: 4.5,
+    passer: 3.5, labpartner: 4, monitor: 3, bookworm: 4
   };
 
   function attrValue(p, a) {

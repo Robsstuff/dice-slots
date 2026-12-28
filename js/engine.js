@@ -179,6 +179,12 @@
         else await this.gain(p, slot.attr, slot.n, building.name);
 
         const id = building.id;
+        if (id === 'class') {
+          if (this.has(p, 'passer')) await this.gain(p, 'banter', 1, 'Note Passer');
+          for (const q of this.players) {
+            if (q !== p && this.has(q, 'labpartner')) await this.gain(q, 'brain', 1, 'Lab Partner');
+          }
+        }
         if (id === 'library' && this.has(p, 'nerd')) await this.gain(p, 'brain', 1, 'Nerd');
         if (id === 'common' && this.has(p, 'pet')) await this.gain(p, 'brain', 1, "Teacher's Pet");
         if (id === 'common' && this.has(p, 'horse')) await this.gain(p, 'any', 1, 'Horse Girl');
@@ -186,6 +192,9 @@
         if (id === 'gym' && this.has(p, 'cheer')) await this.gain(p, 'beauty', 1, 'Cheerleader');
         if (id === 'bathroom' && this.has(p, 'drama')) await this.gain(p, 'banter', 1, 'Drama Queen');
         if (id === 'courtyard' && this.has(p, 'gleek')) await this.gain(p, 'brain', 1, 'Gleek');
+        if (id === 'bathroom' && this.has(p, 'swim')) await this.gain(p, 'brawn', 1, 'Swim Captain');
+        const beside = [this.board[move.b][move.c - 1], this.board[move.b][move.c + 1]];
+        if (this.has(p, 'wrestler') && beside.some(x => x != null && x !== p.i)) await this.gain(p, 'brawn', 2, 'The Wrestler');
         if (slot.n > 1 && this.has(p, 'rizz')) await this.gain(p, 'brain', 1, 'Rizz God');
         if (first && this.has(p, 'sigma')) {
           const a = await this.ask(p, { type: 'attr', why: 'The Sigma', amount: 3 });
@@ -195,6 +204,10 @@
       } else {
         this.skips[move.k] = p.i;
         await this.onEvent({ type: 'place', msg: `${p.name} skips class 🛹 (${SKIPS[move.k].text})`, move });
+        for (const q of this.players) {
+          if (q !== p && this.has(q, 'monitor')) await this.addPop(q, 1, 'Hall Monitor');
+        }
+        if (this.has(p, 'daredevil')) await this.addPop(p, 3, 'The Daredevil');
         if (move.k === 0) await this.addPop(p, 1, 'Skip Class');
         if (move.k === 1) await this.gain(p, 'any', 2, 'Skip Class');
         if (move.k === 2 && this.offered().length) {
@@ -206,6 +219,7 @@
       if (this.has(p, 'loud')) await this.gain(p, 'brain', 1, 'Loud Mouth');
       if (rolled === 6 && this.has(p, 'jock')) await this.gain(p, 'brawn', 1, 'Jock');
       if (rolled === 1 && this.has(p, 'clown')) await this.gain(p, 'banter', 1, 'Class Clown');
+      if (rolled === 3 && this.has(p, 'boombox')) await this.gain(p, 'banter', 1, 'Boombox Benny');
       if (rolled === 6) {
         for (const q of this.players) {
           if (this.has(q, 'spock')) await this.gain(q, 'any', 1, 'The Spock');
@@ -217,6 +231,7 @@
       await this.say(`🎉 ${building.name} complete!`, 'big');
       await this.gain(p, building.bonus.attr, building.bonus.n, 'Completion bonus');
       if (this.has(p, 'geek')) await this.addPop(p, 2, 'Geek');
+      if (this.has(p, 'yearbook')) await this.addPop(p, 1, 'Yearbook Editor');
       if (building.id === 'bathroom') {
         for (const q of this.players) {
           if (!this.has(q, 'vape')) continue;
@@ -311,7 +326,9 @@
       const rows = this.players.map(p => ({ p, lines: [['During game', p.pop]] }));
       const add = (r, label, n) => { r.p.pop += n; r.lines.push([label, n]); };
       for (const r of rows) {
-        if (r.p.attrs.brain >= 3) { r.p.attrs.brain -= 3; add(r, '📝 Passed exams', 10); }
+        if (r.p.attrs.brain >= 3) { r.p.attrs.brain -= 3; add(r, '📝 Passed exams', 10);
+          if (this.has(r.p, 'bookworm')) add(r, '🐛 The Bookworm', 5);
+        }
         else r.lines.push(['📝 Failed exams', 0]);
       }
       const most = (attr, label) => {
@@ -328,6 +345,9 @@
         const sets = Math.min(a.brawn, a.beauty, a.banter);
         if (sets) add(r, `🌈 All Rounder x${sets}`, 5 * sets);
         if (this.has(r.p, 'butterfly')) add(r, '🦋 Social Butterfly', r.p.friends.length);
+        const most = Math.max(...this.players.map(p => p.friends.length));
+        if (this.has(r.p, 'disco') && r.p.friends.length === most) add(r, '🪩 Disco Diva', 3);
+        if (this.has(r.p, 'rocker')) add(r, '🎸 Garage Rocker', this.board.filter(row => row.includes(r.p.i)).length);
       }
       rows.sort((x, y) => y.p.pop - x.p.pop);
       this.results = rows;

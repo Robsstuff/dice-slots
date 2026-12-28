@@ -35,8 +35,15 @@
     f('geek', 'Geek', '👾', 2, 'brain', 'Gain 2 Popularity when you complete a building.'),
     f('spock', 'The Spock', '🖖', 3, 'brain', 'Gain an attribute of your choice when any player rolls a 6.'),
     f('mathlete', 'The Mathlete', '🧮', 0, 'brain', 'Gain a Brain when you use the Gym.'),
+    f('passer', 'Note Passer', '✉️', 0, 'brain', 'Gain a Banter when you use Class.'),
+    f('labpartner', 'Lab Partner', '🔬', 1, 'brain', 'Gain a Brain when another player uses Class.'),
+    f('monitor', 'Hall Monitor', '🚸', 1, 'brain', 'Gain 1 Popularity when another player skips class.'),
+    f('bookworm', 'The Bookworm', '🐛', 3, 'brain', 'At game end, passing exams earns you 5 extra Popularity.'),
 
     f('jock', 'Jock', '🏈', 0, 'brawn', 'Gain a Brawn when you roll a six.'),
+    f('wrestler', 'The Wrestler', '🤼', 1, 'brawn', 'Gain 2 Brawn when you place beside another player in a building.'),
+    f('swim', 'Swim Captain', '🏊', 1, 'brawn', 'Gain a Brawn when you use the Bathroom.'),
+    f('daredevil', 'The Daredevil', '🧗', 3, 'brawn', 'Gain 3 Popularity when you take a skip spot.'),
     f('sigma', 'The Sigma', '🗿', 0, 'brawn', 'Gain 3 of one attribute when you are first into a building.'),
     f('track', 'Track Star', '👟', 2, 'brawn', 'Once per game, roll and place three dice on your turn.'),
     f('bully', 'Bully', '😈', 2, 'brawn', 'When you gain this friend, take a Brain from each player.'),
@@ -44,6 +51,8 @@
     f('horse', 'The Horse Girl', '🐴', 2, 'brawn', 'Gain any attribute when you use the Common Room.'),
 
     f('cheer', 'Cheerleader', '📣', 0, 'beauty', 'Gain a Beauty when you use the Gym.'),
+    f('yearbook', 'Yearbook Editor', '📸', 1, 'beauty', 'Gain 1 Popularity when you complete a building.'),
+    f('disco', 'Disco Diva', '🪩', 3, 'beauty', 'At game end, gain 3 Popularity if you have the most friends.'),
     f('drama', 'Drama Queen', '🎭', 0, 'beauty', 'Gain a Banter when you use the Bathroom.'),
     f('mean', 'Mean Girl', '💅', 1, 'beauty', 'When gained, each other player discards one attribute.'),
     f('influencer', 'The Influencer', '🤳', 2, 'beauty', 'You may reroll your dice once per turn.'),
@@ -52,6 +61,8 @@
     f('pleaser', 'People Pleaser', '🥺', 2, 'beauty', 'Once per turn, swap 1 attribute for another.'),
 
     f('clown', 'Class Clown', '🤡', 0, 'banter', 'Gain a Banter when you roll a one.'),
+    f('boombox', 'Boombox Benny', '📻', 0, 'banter', 'Gain a Banter when you roll a 3.'),
+    f('rocker', 'Garage Rocker', '🎸', 3, 'banter', 'At game end, gain 1 Popularity for each building you have a die in.'),
     f('rizz', 'The Rizz God', '😏', 0, 'banter', 'Gain a Brain when you use a bonus (double) square.'),
     f('butterfly', 'Social Butterfly', '🦋', 3, 'banter', 'At game end, gain 1 Popularity for each friend.'),
     f('nepo', 'The Nepo Baby', '🍼', 2, 'banter', 'Once per game, double the attributes you collect this turn.'),
