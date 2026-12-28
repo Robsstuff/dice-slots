@@ -1,0 +1,324 @@
+/* Rules engine. No DOM. Each player has an agent with `async ask(game, request)`. */
+(function (root) {
+  const DATA = typeof module !== 'undefined' ? require('./data.js') : root.DATA;
+  const { ATTRS, ICON, BUILDINGS, SKIPS, FRIENDS } = DATA;
+  const byId = Object.fromEntries(FRIENDS.map(x => [x.id, x]));
+
+  class Game {
+    constructor({ names, agents, rng = Math.random, onEvent = async () => {} }) {
+      this.rng = rng;
+      this.onEvent = onEvent;
+      this.agents = agents;
+      this.players = names.map((name, i) => ({
+        i, name, attrs: { brain: 0, brawn: 0, beauty: 0, banter: 0 }, pop: 0,
+        friends: [], used: {}
+      }));
+      this.board = BUILDINGS.map(() => Array(6).fill(null));
+      this.skips = [null, null, null];
+      this.deck = this.shuffle(FRIENDS.map(x => x.id));
+      this.supply = this.deck.splice(0, 6);
+      this.current = 0;
+      this.round = 1;
+      this.turn = null;
+      this.over = false;
+      this.results = null;
+    }
+
+    shuffle(a) {
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    d6() { return 1 + Math.floor(this.rng() * 6); }
+    has(p, id) { return p.friends.includes(id); }
+    ask(p, req) { return this.agents[p.i].ask(this, { ...req, player: p.i }); }
+    say(msg, type = 'log') { return this.onEvent({ type, msg }); }
+    skipsLeft() { return this.skips.filter(s => s === null).length; }
+
+    async gain(p, attr, n, why) {
+      if (this.turn && this.turn.double && this.turn.player === p.i) n *= 2;
+      if (attr === 'any') {
+        for (let k = 0; k < n; k++) {
+          const a = await this.ask(p, { type: 'attr', why, amount: 1 });
+          p.attrs[ATTRS.includes(a) ? a : 'brain']++;
+          await this.say(`${p.name} +1 ${ICON[a]} (${why})`);
+        }
+        return;
+      }
+      p.attrs[attr] += n;
+      await this.say(`${p.name} +${n} ${ICON[attr]} (${why})`);
+    }
+
+    async addPop(p, n, why) {
+      p.pop = Math.max(0, p.pop + n);
+      await this.say(`${p.name} ${n >= 0 ? '+' : ''}${n} ⭐ (${why})`);
+    }
+
+    /* Every place the current die may legally go. */
+    moves(p, value) {
+      const values = [value];
+      if (this.has(p, 'knowitall')) {
+        if (value > 1) values.push(value - 1);
+        if (value < 6) values.push(value + 1);
+      }
+      const out = [];
+      const anywhere = this.has(p, 'president');
+      for (let b = 0; b < 6; b++) {
+        for (let c = 0; c < 6; c++) {
+          if (this.board[b][c] !== null) continue;
+          if (anywhere || values.includes(c + 1)) out.push({ kind: 'slot', b, c });
+        }
+      }
+      // Skip class only when no slot for the rolled number is open.
+      const blocked = !this.board.some(row => values.some(v => row[v - 1] === null));
+      if (blocked) {
+        this.skips.forEach((s, k) => { if (s === null) out.push({ kind: 'skip', k }); });
+      }
+      return out;
+    }
+
+    async play() {
+      while (!this.over) {
+        if (this.current === 0) {
+          await this.say(`— Round ${this.round} —`);
+          for (const p of this.players) {
+            if (this.has(p, 'baddie')) await this.addPop(p, 1, 'The Baddie');
+          }
+        }
+        await this.takeTurn(this.players[this.current]);
+        if (this.skips.every(s => s !== null)) { this.over = true; break; }
+        this.current = (this.current + 1) % this.players.length;
+        if (this.current === 0) this.round++;
+      }
+      await this.score();
+      return this.results;
+    }
+
+    async takeTurn(p) {
+      this.turn = { player: p.i, die: null, queue: 0, double: false, swapped: false, rerolled: false, gained: {} };
+      await this.onEvent({ type: 'turn', msg: p.name === 'You' ? '' : `${p.name}'s turn` });
+      const pre = await this.ask(p, { type: 'preroll', canTrack: this.has(p, 'track') && !p.used.track });
+      let dice = 1;
+      if (pre === 'track' && this.has(p, 'track') && !p.used.track) {
+        p.used.track = true;
+        dice = 3;
+        await this.say(`${p.name} unleashes the Track Star! 👟`);
+      }
+      if (this.has(p, 'captain')) dice++;
+      for (let n = 0; n < dice; n++) {
+        if (this.skips.every(s => s !== null)) break;
+        this.turn.queue = dice - n - 1;
+        await this.playDie(p);
+      }
+      await this.buyPhase(p);
+      this.turn = null;
+    }
+
+    async playDie(p) {
+      this.turn.die = this.d6();
+      await this.onEvent({ type: 'roll', msg: `${p.name} rolled a ${this.turn.die} 🎲`, value: this.turn.die, player: p.i });
+      let move;
+      for (;;) {
+        const moves = this.moves(p, this.turn.die);
+        if (!moves.length) { await this.say(`${p.name} has nowhere to go`); this.turn.die = null; return; }
+        const choice = await this.ask(p, {
+          type: 'place', die: this.turn.die, moves,
+          canReroll: this.has(p, 'influencer') && !this.turn.rerolled,
+          canNepo: this.has(p, 'nepo') && !p.used.nepo,
+          canSwap: this.canSwap(p)
+        });
+        if (choice.action === 'reroll' && this.has(p, 'influencer') && !this.turn.rerolled) {
+          this.turn.rerolled = true;
+          this.turn.die = this.d6();
+          await this.onEvent({ type: 'roll', msg: `${p.name} rerolled a ${this.turn.die} 🤳`, value: this.turn.die, player: p.i });
+        } else if (choice.action === 'nepo' && this.has(p, 'nepo') && !p.used.nepo) {
+          p.used.nepo = true;
+          this.turn.double = true;
+          await this.say(`${p.name} calls in a favour: double attributes this turn 🍼`);
+        } else if (choice.action === 'swap') {
+          await this.swap(p, choice.from, choice.to);
+        } else if (choice.action === 'place') {
+          move = moves.find(m => m.kind === choice.move.kind &&
+            (m.kind === 'skip' ? m.k === choice.move.k : m.b === choice.move.b && m.c === choice.move.c));
+          if (move) break;
+        }
+      }
+      await this.resolve(p, move, this.turn.die);
+      this.turn.die = null;
+    }
+
+    async resolve(p, move, rolled) {
+      let building = null;
+      if (move.kind === 'slot') {
+        building = BUILDINGS[move.b];
+        const first = this.board[move.b].every(x => x === null);
+        this.board[move.b][move.c] = p.i;
+        await this.onEvent({ type: 'place', msg: `${p.name} → ${building.icon} ${building.name} ${move.c + 1}`, move });
+        const slot = building.slots[move.c];
+        if (slot.common) await this.commonRoom(p);
+        else await this.gain(p, slot.attr, slot.n, building.name);
+
+        const id = building.id;
+        if (id === 'library' && this.has(p, 'nerd')) await this.gain(p, 'brain', 1, 'Nerd');
+        if (id === 'common' && this.has(p, 'pet')) await this.gain(p, 'brain', 1, "Teacher's Pet");
+        if (id === 'common' && this.has(p, 'horse')) await this.gain(p, 'any', 1, 'Horse Girl');
+        if (id === 'gym' && this.has(p, 'mathlete')) await this.gain(p, 'brain', 1, 'Mathlete');
+        if (id === 'gym' && this.has(p, 'cheer')) await this.gain(p, 'beauty', 1, 'Cheerleader');
+        if (id === 'bathroom' && this.has(p, 'drama')) await this.gain(p, 'banter', 1, 'Drama Queen');
+        if (id === 'courtyard' && this.has(p, 'gleek')) await this.gain(p, 'brain', 1, 'Gleek');
+        if (slot.n > 1 && this.has(p, 'rizz')) await this.gain(p, 'brain', 1, 'Rizz God');
+        if (first && this.has(p, 'sigma')) {
+          const a = await this.ask(p, { type: 'attr', why: 'The Sigma', amount: 3 });
+          await this.gain(p, a, 3, 'The Sigma');
+        }
+        if (this.board[move.b].every(x => x !== null)) await this.complete(p, building);
+      } else {
+        this.skips[move.k] = p.i;
+        await this.onEvent({ type: 'place', msg: `${p.name} skips class 🛹 (${SKIPS[move.k].text})`, move });
+        if (move.k === 0) await this.addPop(p, 1, 'Skip Class');
+        if (move.k === 1) await this.gain(p, 'any', 2, 'Skip Class');
+        if (move.k === 2 && this.supply.length) {
+          const id = await this.ask(p, { type: 'freeFriend', options: [...this.supply] });
+          await this.takeFriend(p, this.supply.includes(id) ? id : this.supply[0]);
+        }
+      }
+
+      if (this.has(p, 'loud')) await this.gain(p, 'brain', 1, 'Loud Mouth');
+      if (rolled === 6 && this.has(p, 'jock')) await this.gain(p, 'brawn', 1, 'Jock');
+      if (rolled === 1 && this.has(p, 'clown')) await this.gain(p, 'banter', 1, 'Class Clown');
+      if (rolled === 6) {
+        for (const q of this.players) {
+          if (this.has(q, 'spock')) await this.gain(q, 'any', 1, 'The Spock');
+        }
+      }
+    }
+
+    async complete(p, building) {
+      await this.say(`🎉 ${building.name} complete!`, 'big');
+      await this.gain(p, building.bonus.attr, building.bonus.n, 'Completion bonus');
+      if (this.has(p, 'geek')) await this.addPop(p, 2, 'Geek');
+      if (building.id === 'bathroom') {
+        for (const q of this.players) {
+          if (!this.has(q, 'vape')) continue;
+          for (const a of ATTRS) await this.gain(q, a, 1, 'Vape Dealer');
+        }
+      }
+    }
+
+    async commonRoom(p) {
+      const c = await this.ask(p, { type: 'common', friends: [...p.friends], supply: [...this.supply] });
+      if (!c) return;
+      if (c.type === 'discard' && this.has(p, c.id)) {
+        p.friends = p.friends.filter(x => x !== c.id);
+        this.deck.push(c.id);
+        await this.say(`${p.name} ditches ${byId[c.id].name} 💔`);
+        await this.addPop(p, 2, 'Common Room');
+      } else if (c.type === 'replace') {
+        const ids = [...new Set(c.ids)].filter(id => this.supply.includes(id)).slice(0, 2);
+        const fresh = this.deck.splice(0, ids.length);
+        ids.forEach((id, i) => {
+          const at = this.supply.indexOf(id);
+          if (fresh[i]) { this.supply[at] = fresh[i]; this.deck.push(id); }
+        });
+        if (fresh.length) await this.say(`${p.name} refreshes ${fresh.length} friend(s) in the supply 🔄`);
+      }
+    }
+
+    canSwap(p) {
+      return this.has(p, 'pleaser') && this.turn && !this.turn.swapped && ATTRS.some(a => p.attrs[a] > 0);
+    }
+
+    async swap(p, from, to) {
+      if (!this.canSwap(p) || !(p.attrs[from] > 0) || !ATTRS.includes(to) || from === to) return;
+      this.turn.swapped = true;
+      p.attrs[from]--;
+      p.attrs[to]++;
+      await this.say(`${p.name} swaps ${ICON[from]} for ${ICON[to]} 🥺`);
+    }
+
+    affordable(p) { return this.supply.filter(id => p.attrs[byId[id].attr] >= byId[id].cost); }
+
+    async buyPhase(p) {
+      for (;;) {
+        const options = this.affordable(p);
+        const canSwap = this.canSwap(p);
+        if (!options.length && !canSwap) return;
+        const c = await this.ask(p, { type: 'buy', options, canSwap });
+        if (c && c.action === 'swap') { await this.swap(p, c.from, c.to); continue; }
+        if (c && options.includes(c)) {
+          p.attrs[byId[c].attr] -= byId[c].cost;
+          await this.takeFriend(p, c);
+        }
+        return;
+      }
+    }
+
+    async takeFriend(p, id) {
+      const at = this.supply.indexOf(id);
+      if (at < 0) return;
+      if (this.deck.length) this.supply[at] = this.deck.shift();
+      else this.supply.splice(at, 1);
+      p.friends.push(id);
+      const card = byId[id];
+      await this.say(`${p.name} befriends ${card.icon} ${card.name}!`, 'big');
+      const others = this.players.filter(q => q !== p);
+      if (id === 'bully') {
+        for (const q of others) {
+          if (q.attrs.brain > 0) {
+            q.attrs.brain--;
+            p.attrs.brain++;
+            await this.say(`${p.name} takes a 🧠 from ${q.name}`);
+          }
+        }
+      }
+      if (id === 'mean') {
+        for (const q of others) {
+          if (!ATTRS.some(a => q.attrs[a] > 0)) continue;
+          let a = await this.ask(q, { type: 'lose' });
+          if (!(q.attrs[a] > 0)) a = ATTRS.find(x => q.attrs[x] > 0);
+          q.attrs[a]--;
+          await this.say(`${q.name} loses 1 ${ICON[a]} to the Mean Girl`);
+        }
+      }
+      if (id === 'gossip') {
+        for (const q of others) {
+          const n = q.friends.filter(x => byId[x].attr === 'brain').length;
+          if (n && q.pop) await this.addPop(q, -Math.min(n, q.pop), 'The Gossip');
+        }
+      }
+    }
+
+    async score() {
+      const rows = this.players.map(p => ({ p, lines: [['During game', p.pop]] }));
+      const add = (r, label, n) => { r.p.pop += n; r.lines.push([label, n]); };
+      for (const r of rows) {
+        if (r.p.attrs.brain >= 3) { r.p.attrs.brain -= 3; add(r, '📝 Passed exams', 10); }
+        else r.lines.push(['📝 Failed exams', 0]);
+      }
+      const most = (attr, label) => {
+        const max = Math.max(...this.players.map(p => p.attrs[attr]));
+        if (max < 1) return;
+        rows.forEach(r => { if (r.p.attrs[attr] === max) add(r, label, 5); });
+      };
+      most('brain', '🧠 Valedictorian');
+      most('brawn', '💪 Sports Scholarship');
+      most('beauty', '💄 Prom King/Queen');
+      most('banter', '😎 School Captain');
+      for (const r of rows) {
+        const a = r.p.attrs;
+        const sets = Math.min(a.brawn, a.beauty, a.banter);
+        if (sets) add(r, `🌈 All Rounder x${sets}`, 5 * sets);
+        if (this.has(r.p, 'butterfly')) add(r, '🦋 Social Butterfly', r.p.friends.length);
+      }
+      rows.sort((x, y) => y.p.pop - x.p.pop);
+      this.results = rows;
+      await this.onEvent({ type: 'end', msg: 'School is over! 🔔', results: rows });
+    }
+  }
+
+  const ENGINE = { Game, byId };
+  if (typeof module !== 'undefined') module.exports = ENGINE;
+  else root.ENGINE = ENGINE;
+})(this);

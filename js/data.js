@@ -1,0 +1,67 @@
+/* Game data, taken from the design spreadsheet. */
+(function (root) {
+  const ATTRS = ['brain', 'brawn', 'beauty', 'banter'];
+  const ICON = { brain: '🧠', brawn: '💪', beauty: '💄', banter: '😎', pop: '⭐', any: '🌈' };
+
+  const sq = (attr, n) => ({ attr, n });
+  const common = () => ({ common: true });
+
+  const BUILDINGS = [
+    { id: 'class', name: 'Class', icon: '📚', bonus: sq('brain', 1),
+      slots: [sq('brain', 1), sq('brain', 1), sq('brain', 1), sq('brain', 1), sq('brain', 2), sq('brain', 1)] },
+    { id: 'gym', name: 'Gym', icon: '🏋️', bonus: sq('brawn', 1),
+      slots: [sq('brawn', 1), sq('brawn', 1), sq('brawn', 1), sq('brawn', 2), sq('brawn', 1), sq('brawn', 1)] },
+    { id: 'courtyard', name: 'Courtyard', icon: '🌳', bonus: sq('banter', 1),
+      slots: [sq('banter', 1), sq('banter', 1), sq('banter', 2), sq('banter', 1), sq('banter', 1), sq('banter', 1)] },
+    { id: 'bathroom', name: 'Bathroom', icon: '🚽', bonus: sq('beauty', 1),
+      slots: [sq('beauty', 1), sq('beauty', 2), sq('beauty', 1), sq('beauty', 1), sq('beauty', 1), sq('beauty', 1)] },
+    { id: 'library', name: 'Library', icon: '📖', bonus: sq('brain', 1),
+      slots: [sq('brain', 2), sq('brain', 1), sq('brawn', 1), sq('banter', 1), sq('beauty', 1), sq('any', 1)] },
+    { id: 'common', name: 'Common', icon: '🛋️', bonus: sq('brain', 2),
+      slots: [common(), common(), common(), common(), common(), common()] }
+  ];
+
+  const SKIPS = [
+    { id: 0, label: '+1 ⭐', text: '+1 Popularity' },
+    { id: 1, label: '+2 🌈', text: '+2 of any attribute' },
+    { id: 2, label: 'Free 🤝', text: 'Gain a friend from the supply for free' }
+  ];
+
+  const f = (id, name, icon, cost, attr, text) => ({ id, name, icon, cost, attr, text });
+  const FRIENDS = [
+    f('nerd', 'Nerd', '🤓', 1, 'brain', 'Gain a Brain when you use the Library.'),
+    f('pet', "Teacher's Pet", '🍎', 1, 'brain', 'Gain a Brain when you use the Common Room.'),
+    f('knowitall', 'Know-It-All', '☝️', 2, 'brain', 'Change the value of your die by 1.'),
+    f('geek', 'Geek', '👾', 3, 'brain', 'Gain 2 Popularity when you complete a building.'),
+    f('spock', 'The Spock', '🖖', 4, 'brain', 'Gain an attribute of your choice when any player rolls a 6.'),
+    f('mathlete', 'The Mathlete', '🧮', 1, 'brain', 'Gain a Brain when you use the Gym.'),
+
+    f('jock', 'Jock', '🏈', 1, 'brawn', 'Gain a Brawn when you roll a six.'),
+    f('sigma', 'The Sigma', '🗿', 1, 'brawn', 'Gain 3 of one attribute when you are first into a building.'),
+    f('track', 'Track Star', '👟', 3, 'brawn', 'Once per game, roll and place three dice on your turn.'),
+    f('bully', 'Bully', '😈', 3, 'brawn', 'When you gain this friend, take a Brain from each player.'),
+    f('captain', 'Team Captain', '🏆', 5, 'brawn', 'Roll and place an additional die each turn.'),
+    f('horse', 'The Horse Girl', '🐴', 3, 'brawn', 'Gain any attribute when you use the Common Room.'),
+
+    f('cheer', 'Cheerleader', '📣', 1, 'beauty', 'Gain a Beauty when you use the Gym.'),
+    f('drama', 'Drama Queen', '🎭', 1, 'beauty', 'Gain a Banter when you use the Bathroom.'),
+    f('mean', 'Mean Girl', '💅', 2, 'beauty', 'When gained, each other player discards one attribute.'),
+    f('influencer', 'The Influencer', '🤳', 3, 'beauty', 'You may reroll your dice once per turn.'),
+    f('gossip', 'The Gossip', '🗣️', 3, 'beauty', 'When gained, other players lose 1 Popularity per friend they have with a Brain cost.'),
+    f('baddie', 'The Baddie', '👠', 5, 'beauty', 'Gain 1 Popularity at the start of each round.'),
+    f('pleaser', 'People Pleaser', '🥺', 3, 'beauty', 'Once per turn, swap 1 attribute for another.'),
+
+    f('clown', 'Class Clown', '🤡', 1, 'banter', 'Gain a Banter when you roll a one.'),
+    f('rizz', 'The Rizz God', '😏', 1, 'banter', 'Gain a Brain when you use a bonus (double) square.'),
+    f('butterfly', 'Social Butterfly', '🦋', 4, 'banter', 'At game end, gain 1 Popularity for each friend.'),
+    f('nepo', 'The Nepo Baby', '🍼', 3, 'banter', 'Once per game, double the attributes you collect this turn.'),
+    f('president', 'Class President', '🎓', 3, 'banter', 'You may place your die on any empty square.'),
+    f('vape', 'Vape Dealer', '💨', 2, 'banter', 'Gain one of each attribute when the Bathroom is completed.'),
+    f('gleek', 'The Gleek', '🎤', 1, 'banter', 'Gain a Brain when you use the Courtyard.'),
+    f('loud', 'The Loud Mouth', '📢', 3, 'banter', 'Gain a Brain each time you place a die.')
+  ];
+
+  const DATA = { ATTRS, ICON, BUILDINGS, SKIPS, FRIENDS };
+  if (typeof module !== 'undefined') module.exports = DATA;
+  else root.DATA = DATA;
+})(this);
