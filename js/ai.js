@@ -5,11 +5,6 @@
   const { byId } = node ? require('./engine.js') : root.ENGINE;
   const { ATTRS, BUILDINGS } = DATA;
 
-  // Which buildings each friend rewards.
-  const LOVES = {
-    class: ['passer'], library: ['nerd'], common: ['pet', 'horse'], gym: ['mathlete', 'cheer'],
-    bathroom: ['drama', 'vape', 'swim'], courtyard: ['gleek']
-  };
   const CARD_VALUE = {
     captain: 10, baddie: 7, loud: 8, butterfly: 5, spock: 6, sigma: 8, president: 6, nepo: 4,
     bully: 4, mean: 3, gossip: 2, influencer: 4, knowitall: 4, geek: 4, track: 5, horse: 4,
@@ -34,17 +29,16 @@
     return [...ATTRS].sort((a, b) => score(b) - score(a))[0];
   }
 
-  function moveValue(game, p, m) {
-    if (m.kind === 'skip') return m.k === 2 ? 7 : m.k === 1 ? 5 : 1;
-    const b = BUILDINGS[m.b];
-    const slot = b.slots[m.c];
-    let v = slot.common ? (p.friends.length > 2 ? 1.5 : 0.8) : attrValue(p, slot.attr) * slot.n;
-    v += (LOVES[b.id] || []).filter(id => game.has(p, id)).length * 2.5;
-    if (slot.n > 1 && game.has(p, 'rizz')) v += 2;
+  function moveValue(game, p, m, die) {
+    let v = 0;
+    for (const g of game.gainsFor(p, m, die)) {
+      const each = g.attr === 'pop' ? 3 : attrValue(p, g.attr === 'pick' ? 'any' : g.attr);
+      v += (g.to === p.i ? 1 : -0.4) * each * g.n;
+    }
+    if (m.kind === 'skip') return v + (m.k === 2 ? 7 : 0);
+    if (BUILDINGS[m.b].slots[m.c].common) v += p.friends.length > 2 ? 1.5 : 0.8;
     const filled = game.board[m.b].filter(x => x !== null).length;
-    if (filled === 0 && game.has(p, 'sigma')) v += 7;
-    if (filled === 5) v += attrValue(p, b.bonus.attr) * b.bonus.n + (game.has(p, 'geek') ? 4 : 0);
-    if (filled === 4) v -= 0.8; // leaves the bonus for someone else
+    if (filled === 4) v -= 2; // leaves the bonus for someone else
     return v;
   }
 
@@ -66,7 +60,7 @@
             return req.canTrack && (game.round > 3 || game.skipsLeft() < 3) ? 'track' : 'roll';
           case 'place': {
             const ranked = req.moves
-              .map(move => ({ move, v: moveValue(game, p, move) + rng() * 0.6 }))
+              .map(move => ({ move, v: moveValue(game, p, move, req.die) + rng() * 0.6 }))
               .sort((a, b) => b.v - a.v);
             if (req.canReroll && ranked[0].v < 2.5) return { action: 'reroll' };
             if (req.canNepo && ranked[0].v >= 5) return { action: 'nepo' };

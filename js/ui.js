@@ -50,7 +50,7 @@
     b.onclick = onclick;
     return b;
   }
-  const slotLabel = s => s.common ? '💔' : ICON[s.attr] + (s.n > 1 ? `<sup>${s.n}</sup>` : '');
+  const slotLabel = s => `<span>${s.common ? '💔' : ICON[s.attr] + (s.n > 1 ? `<sup>${s.n}</sup>` : '')}</span>`;
   const price = c => (c.cost ? c.cost : 'FREE ') + ICON[c.attr];
   const cardButton = (id, onclick, cls = '') => button(
     `${byId[id].icon} <b>${byId[id].name}</b> · ${price(byId[id])}<small>${byId[id].text}</small>`, onclick, cls);
@@ -122,6 +122,28 @@
 
   function placing() { return pending && pending.req.type === 'place' ? pending.req : null; }
 
+  /* Extra rewards (beyond the square itself) you would get there, on your turn. */
+  function extras(move, die) {
+    if (!game.turn || game.turn.player !== 0) return '';
+    const base = move.kind === 'slot' ? BUILDINGS[move.b].slots[move.c] : null;
+    const skipBase = move.kind === 'skip' ? ['Skip Class'] : [];
+    const total = {};
+    for (const g of game.gainsFor(game.players[0], move, die)) {
+      if (g.to !== 0 || skipBase.includes(g.why) || (base && g.why === BUILDINGS[move.b].name)) continue;
+      const key = g.attr === 'pick' ? 'any' : g.attr;
+      total[key] = (total[key] || 0) + g.n * (game.turn.double && key !== 'pop' ? 2 : 1);
+    }
+    const text = Object.entries(total).map(([k, n]) => `${ICON[k]}${n > 1 ? n : ''}`).join(' ');
+    return text ? `<em class="extra">+${text}</em>` : '';
+  }
+
+  // Before the roll every empty square shows its bonuses; after it, only legal ones.
+  function preview(move, legal) {
+    if (!pending) return '';
+    if (pending.req.type === 'preroll') return extras(move, null);
+    return legal ? extras(move, pending.req.die) : '';
+  }
+
   function renderBoard() {
     const req = placing();
     const nodes = [el('span'), ...[1, 2, 3, 4, 5, 6].map(n => el('span', 'colhead', '⚀⚁⚂⚃⚄⚅'[n - 1]))];
@@ -133,7 +155,7 @@
       b.slots.forEach((s, ci) => {
         const owner = game.board[bi][ci];
         const move = req && req.moves.find(m => m.kind === 'slot' && m.b === bi && m.c === ci);
-        const cell = button(owner === null ? slotLabel(s) : WHO[owner].face,
+        const cell = button(owner === null ? slotLabel(s) + preview({ kind: 'slot', b: bi, c: ci }, move) : WHO[owner].face,
           () => answer({ action: 'place', move }),
           'cell' + (owner !== null ? ' filled' : move ? ' open' : ''));
         cell.disabled = !move;
@@ -159,7 +181,7 @@
     SKIPS.forEach((s, k) => {
       const owner = game.skips[k];
       const move = req && req.moves.find(m => m.kind === 'skip' && m.k === k);
-      const cell = button(owner === null ? s.label : `${WHO[owner].face} ${s.label}`,
+      const cell = button(owner === null ? s.label + preview({ kind: 'skip', k }, move) : `${WHO[owner].face} ${s.label}`,
         () => answer({ action: 'place', move }),
         'cell' + (owner !== null ? ' filled' : move ? ' open' : ''));
       cell.disabled = !move;
@@ -336,7 +358,9 @@
       el('ul', '', [
         '🎲 Roll one die. Place it in a matching numbered slot in any building and collect the reward.',
         '🤝 Then you may befriend one card from the supply, paying its attribute. Friends help you all game. The top row always offers friends costing 2 or less.',
-        '🎁 Fill the last slot of a building for its bonus.',
+        '👯 Place beside your own die: +1 of what that square gives.',
+        '🎁 Fill the last slot of a building for 3 of its resource.',
+        '🟢 On your turn, green tags show the extra you would get on each square.',
         '🛹 No free slot for your number? Skip class. When all 3 skip spots are taken, the game ends.',
         '📝 At the end, pay 3🧠 to pass exams: +10⭐.',
         '🏅 Most 🧠, 💪, 💄 or 😎: +5⭐ each (ties all score).',

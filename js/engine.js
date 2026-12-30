@@ -167,76 +167,85 @@
       this.turn.die = null;
     }
 
-    async resolve(p, move, rolled) {
-      let building = null;
+    /*
+     * Everything a placement pays out, to the mover and to rivals. Used to resolve a
+     * move and to preview it on the board. `rolled` is null before the dice are thrown.
+     * attr 'any' is chosen one at a time, 'pick' is one choice for the whole amount.
+     */
+    gainsFor(p, move, rolled) {
+      const out = [];
+      const add = (q, attr, n, why) => out.push({ to: q.i, attr, n, why });
+      const mine = (id, attr, n, why) => { if (this.has(p, id)) add(p, attr, n, why); };
+      const owners = (id, fn) => this.players.forEach(q => { if (this.has(q, id)) fn(q); });
+
       if (move.kind === 'slot') {
-        building = BUILDINGS[move.b];
-        const first = this.board[move.b].every(x => x === null);
+        const building = BUILDINGS[move.b];
+        const row = this.board[move.b];
+        const slot = building.slots[move.c];
+        const id = building.id;
+        if (!slot.common) add(p, slot.attr, slot.n, building.name);
+        // Beside your own die: +1 of what that die's square gives.
+        for (const c of [move.c - 1, move.c + 1]) {
+          const s = building.slots[c];
+          if (s && !s.common && row[c] === p.i) add(p, s.attr, 1, 'Neighbour bonus');
+        }
+        if (id === 'class') {
+          mine('passer', 'banter', 1, 'Note Passer');
+          owners('labpartner', q => { if (q !== p) add(q, 'brain', 1, 'Lab Partner'); });
+        }
+        if (id === 'library') mine('nerd', 'brain', 1, 'Nerd');
+        if (id === 'common') { mine('pet', 'brain', 1, "Teacher's Pet"); mine('horse', 'any', 1, 'Horse Girl'); }
+        if (id === 'gym') { mine('mathlete', 'brain', 1, 'Mathlete'); mine('cheer', 'beauty', 1, 'Cheerleader'); }
+        if (id === 'bathroom') { mine('drama', 'banter', 1, 'Drama Queen'); mine('swim', 'brawn', 1, 'Swim Captain'); }
+        if (id === 'courtyard') mine('gleek', 'brain', 1, 'Gleek');
+        if ([row[move.c - 1], row[move.c + 1]].some(x => x != null && x !== p.i)) mine('wrestler', 'brawn', 2, 'The Wrestler');
+        if (slot.n > 1) mine('rizz', 'brain', 1, 'Rizz God');
+        if (row.every((x, c) => c === move.c || x === null)) mine('sigma', 'pick', 3, 'The Sigma');
+        if (row.every((x, c) => c === move.c || x !== null)) {
+          add(p, building.bonus.attr, building.bonus.n, 'Completion bonus');
+          mine('geek', 'pop', 2, 'Geek');
+          mine('yearbook', 'pop', 1, 'Yearbook Editor');
+          if (id === 'bathroom') owners('vape', q => ATTRS.forEach(a => add(q, a, 1, 'Vape Dealer')));
+        }
+      } else {
+        owners('monitor', q => { if (q !== p) add(q, 'pop', 1, 'Hall Monitor'); });
+        mine('daredevil', 'pop', 3, 'The Daredevil');
+        if (move.k === 0) add(p, 'pop', 1, 'Skip Class');
+        if (move.k === 1) add(p, 'any', 2, 'Skip Class');
+      }
+
+      mine('loud', 'brain', 1, 'Loud Mouth');
+      if (rolled === 6) mine('jock', 'brawn', 1, 'Jock');
+      if (rolled === 1) mine('clown', 'banter', 1, 'Class Clown');
+      if (rolled === 3) mine('boombox', 'banter', 1, 'Boombox Benny');
+      if (rolled === 6) owners('spock', q => add(q, 'any', 1, 'The Spock'));
+      return out;
+    }
+
+    async resolve(p, move, rolled) {
+      if (move.kind === 'slot') {
+        const building = BUILDINGS[move.b];
         this.board[move.b][move.c] = p.i;
         await this.onEvent({ type: 'place', msg: `${p.name} → ${building.icon} ${building.name} ${move.c + 1}`, move });
-        const slot = building.slots[move.c];
-        if (slot.common) await this.commonRoom(p);
-        else await this.gain(p, slot.attr, slot.n, building.name);
-
-        const id = building.id;
-        if (id === 'class') {
-          if (this.has(p, 'passer')) await this.gain(p, 'banter', 1, 'Note Passer');
-          for (const q of this.players) {
-            if (q !== p && this.has(q, 'labpartner')) await this.gain(q, 'brain', 1, 'Lab Partner');
-          }
-        }
-        if (id === 'library' && this.has(p, 'nerd')) await this.gain(p, 'brain', 1, 'Nerd');
-        if (id === 'common' && this.has(p, 'pet')) await this.gain(p, 'brain', 1, "Teacher's Pet");
-        if (id === 'common' && this.has(p, 'horse')) await this.gain(p, 'any', 1, 'Horse Girl');
-        if (id === 'gym' && this.has(p, 'mathlete')) await this.gain(p, 'brain', 1, 'Mathlete');
-        if (id === 'gym' && this.has(p, 'cheer')) await this.gain(p, 'beauty', 1, 'Cheerleader');
-        if (id === 'bathroom' && this.has(p, 'drama')) await this.gain(p, 'banter', 1, 'Drama Queen');
-        if (id === 'courtyard' && this.has(p, 'gleek')) await this.gain(p, 'brain', 1, 'Gleek');
-        if (id === 'bathroom' && this.has(p, 'swim')) await this.gain(p, 'brawn', 1, 'Swim Captain');
-        const beside = [this.board[move.b][move.c - 1], this.board[move.b][move.c + 1]];
-        if (this.has(p, 'wrestler') && beside.some(x => x != null && x !== p.i)) await this.gain(p, 'brawn', 2, 'The Wrestler');
-        if (slot.n > 1 && this.has(p, 'rizz')) await this.gain(p, 'brain', 1, 'Rizz God');
-        if (first && this.has(p, 'sigma')) {
-          const a = await this.ask(p, { type: 'attr', why: 'The Sigma', amount: 3 });
-          await this.gain(p, a, 3, 'The Sigma');
-        }
-        if (this.board[move.b].every(x => x !== null)) await this.complete(p, building);
+        if (building.slots[move.c].common) await this.commonRoom(p);
+        if (this.board[move.b].every(x => x !== null)) await this.say(`🎉 ${building.name} complete!`, 'big');
       } else {
         this.skips[move.k] = p.i;
         await this.onEvent({ type: 'place', msg: `${p.name} skips class 🛹 (${SKIPS[move.k].text})`, move });
-        for (const q of this.players) {
-          if (q !== p && this.has(q, 'monitor')) await this.addPop(q, 1, 'Hall Monitor');
-        }
-        if (this.has(p, 'daredevil')) await this.addPop(p, 3, 'The Daredevil');
-        if (move.k === 0) await this.addPop(p, 1, 'Skip Class');
-        if (move.k === 1) await this.gain(p, 'any', 2, 'Skip Class');
-        if (move.k === 2 && this.offered().length) {
-          const id = await this.ask(p, { type: 'freeFriend', options: this.offered() });
-          await this.takeFriend(p, this.offered().includes(id) ? id : this.offered()[0]);
-        }
       }
-
-      if (this.has(p, 'loud')) await this.gain(p, 'brain', 1, 'Loud Mouth');
-      if (rolled === 6 && this.has(p, 'jock')) await this.gain(p, 'brawn', 1, 'Jock');
-      if (rolled === 1 && this.has(p, 'clown')) await this.gain(p, 'banter', 1, 'Class Clown');
-      if (rolled === 3 && this.has(p, 'boombox')) await this.gain(p, 'banter', 1, 'Boombox Benny');
-      if (rolled === 6) {
-        for (const q of this.players) {
-          if (this.has(q, 'spock')) await this.gain(q, 'any', 1, 'The Spock');
-        }
+      // Worked out before a free friend joins, so it cannot pay for this same die.
+      const gains = this.gainsFor(p, move, rolled);
+      if (move.kind === 'skip' && move.k === 2 && this.offered().length) {
+        const id = await this.ask(p, { type: 'freeFriend', options: this.offered() });
+        await this.takeFriend(p, this.offered().includes(id) ? id : this.offered()[0]);
       }
-    }
-
-    async complete(p, building) {
-      await this.say(`🎉 ${building.name} complete!`, 'big');
-      await this.gain(p, building.bonus.attr, building.bonus.n, 'Completion bonus');
-      if (this.has(p, 'geek')) await this.addPop(p, 2, 'Geek');
-      if (this.has(p, 'yearbook')) await this.addPop(p, 1, 'Yearbook Editor');
-      if (building.id === 'bathroom') {
-        for (const q of this.players) {
-          if (!this.has(q, 'vape')) continue;
-          for (const a of ATTRS) await this.gain(q, a, 1, 'Vape Dealer');
-        }
+      for (const g of gains) {
+        const q = this.players[g.to];
+        if (g.attr === 'pop') await this.addPop(q, g.n, g.why);
+        else if (g.attr === 'pick') {
+          const a = await this.ask(q, { type: 'attr', why: g.why, amount: g.n });
+          await this.gain(q, ATTRS.includes(a) ? a : 'brain', g.n, g.why);
+        } else await this.gain(q, g.attr, g.n, g.why);
       }
     }
 

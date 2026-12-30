@@ -137,3 +137,13 @@ button.icon { padding: 2px 7px; margin-left: 3px; border-width: 1px; }
 header { margin-bottom: 3px; }
 #players { margin-bottom: 3px; }
 #mine { min-height: 56px; margin: 3px 0; }
+
+/* bonus preview tags */
+.cell { flex-direction: column; line-height: 1; position: relative; }
+.cell .extra { font-style: normal; font-size: 11px; line-height: 11px; color: #08200f; background: var(--green); border-radius: 4px; padding: 0 2px; max-width: 100%; overflow: hidden; white-space: nowrap; }
+#skips .cell { flex-direction: row; gap: 4px; }
+
+#board .cell { height: clamp(35px, 5.2dvh, 54px); font-size: 15px; }
+#board .cell.filled { font-size: 20px; }
+#board .cell sup { line-height: 0; }
+#mine { min-height: 44px; }

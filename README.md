@@ -8,8 +8,9 @@ An 80s dice allocation game for one player against 2, 3 or 4 computer rivals. Bu
 
 1. 🎲 Roll one die and place it in a matching numbered slot in any of the six buildings. Collect the reward.
 2. 🤝 Then befriend one card from the supply of six, paying its attribute (some are free). Friends give bonuses all game. The top row of the supply always offers friends costing 2 or less.
-3. 🎁 Placing the last die in a building earns its completion bonus.
-4. 🛹 No free slot for your number? Take a Skip Class spot. When all three are taken, the game ends.
+3. 👯 Place beside one of your own dice (same building) for +1 of what that die's square gives.
+4. 🎁 Placing the last die in a building earns 3 of its resource.
+5. 🛹 No free slot for your number? Take a Skip Class spot. When all three are taken, the game ends.
 
 ### 🏁 End game scoring
 

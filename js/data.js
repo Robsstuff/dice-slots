@@ -7,17 +7,17 @@
   const common = () => ({ common: true });
 
   const BUILDINGS = [
-    { id: 'class', name: 'Class', icon: '📚', bonus: sq('brain', 1),
+    { id: 'class', name: 'Class', icon: '📚', bonus: sq('brain', 3),
       slots: [sq('brain', 1), sq('brain', 1), sq('brain', 1), sq('brain', 1), sq('brain', 2), sq('brain', 1)] },
-    { id: 'gym', name: 'Gym', icon: '🏋️', bonus: sq('brawn', 1),
+    { id: 'gym', name: 'Gym', icon: '🏋️', bonus: sq('brawn', 3),
       slots: [sq('brawn', 1), sq('brawn', 1), sq('brawn', 1), sq('brawn', 2), sq('brawn', 1), sq('brawn', 1)] },
-    { id: 'courtyard', name: 'Courtyard', icon: '🌳', bonus: sq('banter', 1),
+    { id: 'courtyard', name: 'Courtyard', icon: '🌳', bonus: sq('banter', 3),
       slots: [sq('banter', 1), sq('banter', 1), sq('banter', 2), sq('banter', 1), sq('banter', 1), sq('banter', 1)] },
-    { id: 'bathroom', name: 'Bathroom', icon: '🚽', bonus: sq('beauty', 1),
+    { id: 'bathroom', name: 'Bathroom', icon: '🚽', bonus: sq('beauty', 3),
       slots: [sq('beauty', 1), sq('beauty', 2), sq('beauty', 1), sq('beauty', 1), sq('beauty', 1), sq('beauty', 1)] },
-    { id: 'library', name: 'Library', icon: '📖', bonus: sq('brain', 1),
+    { id: 'library', name: 'Library', icon: '📖', bonus: sq('brain', 3),
       slots: [sq('brain', 2), sq('brain', 1), sq('brawn', 1), sq('banter', 1), sq('beauty', 1), sq('any', 1)] },
-    { id: 'common', name: 'Common', icon: '🛋️', bonus: sq('brain', 2),
+    { id: 'common', name: 'Common', icon: '🛋️', bonus: sq('brain', 3),
       slots: [common(), common(), common(), common(), common(), common()] }
   ];
 
