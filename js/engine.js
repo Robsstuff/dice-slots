@@ -184,22 +184,24 @@
         const slot = building.slots[move.c];
         const id = building.id;
         if (!slot.common) add(p, slot.attr, slot.n, building.name);
-        // Beside your own die: +1 of what that die's square gives.
-        for (const c of [move.c - 1, move.c + 1]) {
-          const s = building.slots[c];
-          if (s && !s.common && row[c] === p.i) add(p, s.attr, 1, 'Neighbour bonus');
+        // Next to your own die (left, right, above or below): +1 of what that die's square gives.
+        for (const [b, c] of [[move.b, move.c - 1], [move.b, move.c + 1], [move.b - 1, move.c], [move.b + 1, move.c]]) {
+          const near = BUILDINGS[b] && BUILDINGS[b].slots[c];
+          if (near && !near.common && this.board[b][c] === p.i) add(p, near.attr, 1, 'Neighbour bonus');
         }
+        // Room friends pay their owner whoever uses the room.
+        const room = (friend, attr, why) => owners(friend, q => add(q, attr, 1, why));
         if (id === 'class') {
-          mine('passer', 'banter', 1, 'Note Passer');
+          room('passer', 'banter', 'Note Passer');
           owners('labpartner', q => { if (q !== p) add(q, 'brain', 1, 'Lab Partner'); });
         }
-        if (id === 'library') mine('nerd', 'brain', 1, 'Nerd');
-        if (id === 'common') { mine('pet', 'brain', 1, "Teacher's Pet"); mine('horse', 'any', 1, 'Horse Girl'); }
-        if (id === 'gym') { mine('mathlete', 'brain', 1, 'Mathlete'); mine('cheer', 'beauty', 1, 'Cheerleader'); }
-        if (id === 'bathroom') { mine('drama', 'banter', 1, 'Drama Queen'); mine('swim', 'brawn', 1, 'Swim Captain'); }
-        if (id === 'courtyard') mine('gleek', 'brain', 1, 'Gleek');
+        if (id === 'library') room('nerd', 'brain', 'Nerd');
+        if (id === 'common') { room('pet', 'brain', "Teacher's Pet"); room('horse', 'any', 'Horse Girl'); }
+        if (id === 'gym') { room('mathlete', 'brain', 'Mathlete'); room('cheer', 'beauty', 'Cheerleader'); }
+        if (id === 'bathroom') { room('drama', 'banter', 'Drama Queen'); room('swim', 'brawn', 'Swim Captain'); }
+        if (id === 'courtyard') room('gleek', 'brain', 'Gleek');
         if ([row[move.c - 1], row[move.c + 1]].some(x => x != null && x !== p.i)) mine('wrestler', 'brawn', 2, 'The Wrestler');
-        if (slot.n > 1) mine('rizz', 'brain', 1, 'Rizz God');
+        if (slot.n > 1) room('rizz', 'brain', 'Rizz God');
         if (row.every((x, c) => c === move.c || x === null)) mine('sigma', 'pick', 3, 'The Sigma');
         if (row.every((x, c) => c === move.c || x !== null)) {
           add(p, building.bonus.attr, building.bonus.n, 'Completion bonus');
@@ -208,16 +210,17 @@
           if (id === 'bathroom') owners('vape', q => ATTRS.forEach(a => add(q, a, 1, 'Vape Dealer')));
         }
       } else {
-        owners('monitor', q => { if (q !== p) add(q, 'pop', 1, 'Hall Monitor'); });
+        owners('monitor', q => add(q, 'pop', 3, 'Hall Monitor'));
         mine('daredevil', 'pop', 3, 'The Daredevil');
         if (move.k === 0) add(p, 'pop', 1, 'Skip Class');
         if (move.k === 1) add(p, 'any', 2, 'Skip Class');
       }
 
       mine('loud', 'brain', 1, 'Loud Mouth');
-      if (rolled === 6) mine('jock', 'brawn', 1, 'Jock');
-      if (rolled === 1) mine('clown', 'banter', 1, 'Class Clown');
-      if (rolled === 3) mine('boombox', 'banter', 1, 'Boombox Benny');
+      for (const id of p.friends) {
+        const card = byId[id];
+        if (card.roll && card.roll.includes(rolled)) add(p, card.gives, 1, card.name);
+      }
       if (rolled === 6) owners('spock', q => add(q, 'any', 1, 'The Spock'));
       return out;
     }
@@ -280,7 +283,9 @@
       await this.say(`${p.name} swaps ${ICON[from]} for ${ICON[to]} 🥺`);
     }
 
-    affordable(p) { return this.offered().filter(id => p.attrs[byId[id].attr] >= byId[id].cost); }
+    /* A cost is paid with that many of any one attribute. */
+    payable(p, id) { return ATTRS.filter(a => p.attrs[a] >= byId[id].cost); }
+    affordable(p) { return this.offered().filter(id => this.payable(p, id).length); }
 
     async buyPhase(p) {
       for (;;) {
@@ -290,7 +295,14 @@
         const c = await this.ask(p, { type: 'buy', options, canSwap });
         if (c && c.action === 'swap') { await this.swap(p, c.from, c.to); continue; }
         if (c && options.includes(c)) {
-          p.attrs[byId[c].attr] -= byId[c].cost;
+          const { cost } = byId[c];
+          if (cost) {
+            const types = this.payable(p, c);
+            let a = types.length > 1 ? await this.ask(p, { type: 'pay', options: types, amount: cost, card: c }) : types[0];
+            if (a === null) continue;
+            if (!types.includes(a)) a = types[0];
+            p.attrs[a] -= cost;
+          }
           await this.takeFriend(p, c);
         }
         return;
@@ -325,7 +337,7 @@
       }
       if (id === 'gossip') {
         for (const q of others) {
-          const n = q.friends.filter(x => byId[x].attr === 'brain').length;
+          const n = q.friends.filter(x => byId[x].cost >= 2).length;
           if (n && q.pop) await this.addPop(q, -Math.min(n, q.pop), 'The Gossip');
         }
       }

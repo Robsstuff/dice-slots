@@ -9,6 +9,8 @@
     captain: 10, baddie: 7, loud: 8, butterfly: 5, spock: 6, sigma: 8, president: 6, nepo: 4,
     bully: 4, mean: 3, gossip: 2, influencer: 4, knowitall: 4, geek: 4, track: 5, horse: 4,
     wrestler: 6, swim: 3.5, daredevil: 3.5, yearbook: 3, disco: 3, boombox: 3, rocker: 4.5,
+    mallrat: 3.5, calc: 3.5, breaker: 3.5, paperboy: 3.5, gymbro: 3.5, aerobics: 3.5,
+    bmx: 3.5, mixtape: 3.5, perm: 4.5, lucky: 5.5,
     passer: 3.5, labpartner: 4, monitor: 3, bookworm: 4
   };
 
@@ -46,7 +48,8 @@
     const c = byId[id];
     let s = CARD_VALUE[id] || 3.5;
     s -= c.cost * 0.7;
-    if (c.attr === 'brain' && c.cost && p.attrs.brain - c.cost < 3) s -= 4;
+    // Would paying eat into the three brains needed for exams?
+    if (c.cost && !['brawn', 'beauty', 'banter'].some(a => p.attrs[a] >= c.cost) && p.attrs.brain - c.cost < 3) s -= 4;
     return s;
   }
 
@@ -67,6 +70,10 @@
             return { action: 'place', move: ranked[0].move };
           }
           case 'attr': return bestAttr(p, req.amount);
+          case 'pay': {
+            const spare = a => p.attrs[a] - (a === 'brain' ? 3 : 0);
+            return [...req.options].sort((a, b) => spare(b) - spare(a))[0];
+          }
           case 'lose':
             return ATTRS.filter(a => p.attrs[a] > 0)
               .sort((a, b) => p.attrs[b] - p.attrs[a])[0];

@@ -51,7 +51,7 @@
     return b;
   }
   const slotLabel = s => `<span>${s.common ? '💔' : ICON[s.attr] + (s.n > 1 ? `<sup>${s.n}</sup>` : '')}</span>`;
-  const price = c => (c.cost ? c.cost : 'FREE ') + ICON[c.attr];
+  const price = c => (c.cost ? `${c.cost} of a kind` : 'FREE');
   const cardButton = (id, onclick, cls = '') => button(
     `${byId[id].icon} <b>${byId[id].name}</b> · ${price(byId[id])}<small>${byId[id].text}</small>`, onclick, cls);
 
@@ -68,7 +68,7 @@
     return d;
   }
   // Informational sheets must not strand a choice the game is waiting on.
-  const FORCED = ['attr', 'lose', 'freeFriend', 'common'];
+  const FORCED = ['attr', 'lose', 'freeFriend', 'common', 'pay'];
   function closeButton() {
     return button('✖ Close', () => {
       closeSheet();
@@ -270,6 +270,11 @@
       openSheet(`${req.why.toUpperCase()}: PICK ONE`,
         el('p', '', `You get +${req.amount}${game.turn && game.turn.double && game.turn.player === 0 ? ' (doubled)' : ''}`),
         list(...ATTRS.map(a => button(`${ICON[a]} ${a} (you have ${p.attrs[a]})`, () => answer(a)))));
+    } else if (req.type === 'pay') {
+      openSheet(`PAY ${req.amount} OF ONE KIND`,
+        el('p', '', `For ${byId[req.card].icon} ${byId[req.card].name}`),
+        list(...req.options.map(a => button(`${ICON[a]} ${req.amount} ${a} (you have ${p.attrs[a]})`, () => answer(a))),
+          button('✖ Cancel', () => answer(null))));
     } else if (req.type === 'lose') {
       openSheet('💅 MEAN GIRL! DISCARD ONE', list(
         ...ATTRS.filter(a => p.attrs[a] > 0).map(a => button(`${ICON[a]} ${a} (you have ${p.attrs[a]})`, () => answer(a)))));
@@ -357,8 +362,8 @@
     info('❓ HOW TO PLAY',
       el('ul', '', [
         '🎲 Roll one die. Place it in a matching numbered slot in any building and collect the reward.',
-        '🤝 Then you may befriend one card from the supply, paying its attribute. Friends help you all game. The top row always offers friends costing 2 or less.',
-        '👯 Place beside your own die: +1 of what that square gives.',
+        '🤝 Then you may befriend one card from the supply, paying its cost with that many of any ONE attribute. Friends help you all game. The top row always offers friends costing 2 or less.',
+        '👯 Place next to your own die (beside, above or below): +1 of what that square gives.',
         '🎁 Fill the last slot of a building for 3 of its resource.',
         '🟢 On your turn, green tags show the extra you would get on each square.',
         '🛹 No free slot for your number? Skip class. When all 3 skip spots are taken, the game ends.',
