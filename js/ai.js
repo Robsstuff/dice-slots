@@ -48,8 +48,7 @@
     const c = byId[id];
     let s = CARD_VALUE[id] || 3.5;
     s -= c.cost * 0.7;
-    // Would paying eat into the three brains needed for exams?
-    if (c.cost && !['brawn', 'beauty', 'banter'].some(a => p.attrs[a] >= c.cost) && p.attrs.brain - c.cost < 3) s -= 4;
+    if (c.attr === 'brain' && c.cost && p.attrs.brain - c.cost < 3) s -= 4;
     return s;
   }
 
@@ -70,10 +69,6 @@
             return { action: 'place', move: ranked[0].move };
           }
           case 'attr': return bestAttr(p, req.amount);
-          case 'pay': {
-            const spare = a => p.attrs[a] - (a === 'brain' ? 3 : 0);
-            return [...req.options].sort((a, b) => spare(b) - spare(a))[0];
-          }
           case 'lose':
             return ATTRS.filter(a => p.attrs[a] > 0)
               .sort((a, b) => p.attrs[b] - p.attrs[a])[0];

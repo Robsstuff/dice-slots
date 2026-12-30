@@ -283,9 +283,7 @@
       await this.say(`${p.name} swaps ${ICON[from]} for ${ICON[to]} 🥺`);
     }
 
-    /* A cost is paid with that many of any one attribute. */
-    payable(p, id) { return ATTRS.filter(a => p.attrs[a] >= byId[id].cost); }
-    affordable(p) { return this.offered().filter(id => this.payable(p, id).length); }
+    affordable(p) { return this.offered().filter(id => p.attrs[byId[id].attr] >= byId[id].cost); }
 
     async buyPhase(p) {
       for (;;) {
@@ -295,14 +293,7 @@
         const c = await this.ask(p, { type: 'buy', options, canSwap });
         if (c && c.action === 'swap') { await this.swap(p, c.from, c.to); continue; }
         if (c && options.includes(c)) {
-          const { cost } = byId[c];
-          if (cost) {
-            const types = this.payable(p, c);
-            let a = types.length > 1 ? await this.ask(p, { type: 'pay', options: types, amount: cost, card: c }) : types[0];
-            if (a === null) continue;
-            if (!types.includes(a)) a = types[0];
-            p.attrs[a] -= cost;
-          }
+          p.attrs[byId[c].attr] -= byId[c].cost;
           await this.takeFriend(p, c);
         }
         return;
@@ -337,7 +328,7 @@
       }
       if (id === 'gossip') {
         for (const q of others) {
-          const n = q.friends.filter(x => byId[x].cost >= 2).length;
+          const n = q.friends.filter(x => byId[x].attr === 'brain').length;
           if (n && q.pop) await this.addPop(q, -Math.min(n, q.pop), 'The Gossip');
         }
       }

@@ -31,7 +31,6 @@ function chaos(rng) {
           return pick(opts);
         }
         case 'attr': return pick(ATTRS);
-        case 'pay': return pick([...req.options, null]);
         case 'lose': return pick(owned);
         case 'buy': return req.canSwap && rng() < 0.3 ? swap() : pick([...req.options, null]);
         case 'freeFriend': return pick(req.options);
